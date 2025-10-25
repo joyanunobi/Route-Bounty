@@ -1,0 +1,217 @@
+# Route Optimization Reward System
+
+A Clarity smart contract for rewarding delivery drivers who optimize their routes on the Stacks blockchain. This system incentivizes efficient route planning by calculating efficiency scores and distributing rewards based on performance metrics.
+
+## Overview
+The Route Optimization Reward System is designed to encourage drivers to optimize their delivery routes by rewarding them based on fuel efficiency, time management, and the number of stops completed. The contract calculates an efficiency score for each route and provides proportional rewards from a pool funded by the contract owner.
+
+## Features
+- **Route Submission**: Drivers can submit completed routes with distance, stops, fuel usage, and time data
+- **Efficiency Scoring**: Automatic calculation of efficiency scores based on route metrics
+- **Dynamic Rewards**: Reward amounts scale with efficiency scores using a multiplier system
+- **Driver Statistics**: Track total routes, rewards earned, and average efficiency per driver
+- **Reward Pool Management**: Contract owner can fund and manage the reward pool
+- **Claim System**: Drivers claim their earned rewards after completing routes
+
+## Contract Architecture
+### Data Structures
+
+#### Routes Map
+Stores detailed information about each submitted route:
+- `driver`: Principal address of the driver
+- `distance`: Total distance traveled
+- `stops`: Number of delivery stops
+- `fuel-used`: Amount of fuel consumed
+- `time-taken`: Time taken to complete the route
+- `efficiency-score`: Calculated efficiency score
+- `completed`: Route completion status
+- `timestamp`: Block height when route was submitted
+
+#### Driver Stats Map
+Tracks cumulative statistics for each driver:
+- `total-routes`: Number of routes completed
+- `total-rewards`: Total rewards claimed
+- `average-efficiency`: Running average of efficiency scores
+- `last-route-id`: ID of the most recent route
+
+#### Route Rewards Map
+Manages reward information for each route:
+- `amount`: Calculated reward amount
+- `claimed`: Whether the reward has been claimed
+
+### Configuration Variables
+
+- **reward-pool**: Total available funds for rewards
+- **base-reward**: Base reward amount (default: 1000)
+- **efficiency-multiplier**: Multiplier for high-efficiency routes (default: 150, representing 1.5x)
+
+## Functions
+### Public Functions
+
+#### `submit-route`
+```clarity
+(submit-route (distance uint) (stops uint) (fuel-used uint) (time-taken uint))
+```
+Submit a completed route for reward calculation. Returns the route ID.
+
+**Parameters:**
+- `distance`: Total distance traveled (must be > 0)
+- `stops`: Number of stops made (must be > 0)
+- `fuel-used`: Fuel consumed (must be > 0)
+- `time-taken`: Time taken in blocks (must be > 0)
+
+**Returns:** `(ok route-id)`
+
+#### `claim-reward`
+```clarity
+(claim-reward (route-id uint))
+```
+Claim the reward for a completed route. Only the driver who submitted the route can claim.
+
+**Parameters:**
+- `route-id`: ID of the route to claim reward for
+
+**Returns:** `(ok reward-amount)`
+
+#### `fund-reward-pool` (Owner Only)
+```clarity
+(fund-reward-pool (amount uint))
+```
+Add funds to the reward pool.
+
+**Parameters:**
+- `amount`: Amount to add to the pool
+
+**Returns:** `(ok new-pool-balance)`
+
+#### `set-base-reward` (Owner Only)
+```clarity
+(set-base-reward (new-reward uint))
+```
+Update the base reward amount.
+
+**Parameters:**
+- `new-reward`: New base reward value
+
+**Returns:** `(ok new-reward)`
+
+#### `set-efficiency-multiplier` (Owner Only)
+```clarity
+(set-efficiency-multiplier (new-multiplier uint))
+```
+Update the efficiency multiplier.
+
+**Parameters:**
+- `new-multiplier`: New multiplier value (e.g., 150 = 1.5x, 200 = 2.0x)
+
+**Returns:** `(ok new-multiplier)`
+
+### Read-Only Functions
+
+#### `get-route`
+```clarity
+(get-route (route-id uint))
+```
+Retrieve detailed information about a specific route.
+
+#### `get-driver-stats`
+```clarity
+(get-driver-stats (driver principal))
+```
+Get cumulative statistics for a driver.
+
+#### `get-route-reward`
+```clarity
+(get-route-reward (route-id uint))
+```
+Get reward information for a specific route.
+
+#### `get-reward-pool`
+```clarity
+(get-reward-pool)
+```
+Get the current balance of the reward pool.
+
+#### `get-base-reward`
+```clarity
+(get-base-reward)
+```
+Get the current base reward amount.
+
+#### `get-efficiency-multiplier`
+```clarity
+(get-efficiency-multiplier)
+```
+Get the current efficiency multiplier.
+
+#### `get-route-count`
+```clarity
+(get-route-count)
+```
+Get the total number of routes submitted.
+
+#### `is-owner`
+```clarity
+(is-owner (caller principal))
+```
+Check if a given principal is the contract owner.
+
+## Efficiency Calculation
+
+The efficiency score is calculated using the formula:
+
+```
+distance-factor = (distance × 100) / (fuel-used + 1)
+time-factor = (stops × 100) / (time-taken + 1)
+efficiency-score = (distance-factor + time-factor) / 2
+```
+
+This formula rewards routes that:
+- Cover more distance with less fuel
+- Complete more stops in less time
+
+## Reward Calculation
+
+Rewards are calculated based on efficiency scores:
+
+```
+If efficiency-score > 50:
+    reward = (base-reward × efficiency-multiplier × efficiency-score) / 10000
+Else:
+    reward = base-reward
+```
+
+## Error Codes
+
+- `u100`: Owner-only operation
+- `u101`: Resource not found
+- `u102`: Resource already exists
+- `u103`: Invalid input parameters
+- `u104`: Insufficient balance in reward pool
+- `u105`: Unauthorized access
+- `u106`: Route not completed
+
+## Usage Example
+
+### 1. Owner funds the reward pool
+```clarity
+(contract-call? .route-optimization fund-reward-pool u1000000)
+```
+
+### 2. Driver submits a route
+```clarity
+(contract-call? .route-optimization submit-route u100 u10 u20 u30)
+;; distance: 100, stops: 10, fuel: 20, time: 30
+;; Returns: (ok u1) ;; route-id
+```
+
+### 3. Driver claims reward
+```clarity
+(contract-call? .route-optimization claim-reward u1)
+;; Returns: (ok reward-amount)
+```
+
+### 4. Check driver statistics
+```clarity
+(contract-call? .route-optimization get-driver-stats 'ST1PQHQKV0RJXZFY1DGX8MNSNYVE3VGZJSRTPGZGM)
+```
